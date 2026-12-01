@@ -31,3 +31,26 @@ def get_user_task(db: Session, user: User, task_id: int) -> Task | None:
         .filter(Task.id == task_id, Task.user_id == user.id)
         .first()
     )
+
+from datetime import datetime, timezone
+from app.tasks.schemas import TaskUpdateRequest
+
+def update_task(db: Session, task: Task, data: TaskUpdateRequest) -> Task:
+    update_data = data.model_dump(exclude_unset=True)
+    
+    if not update_data:
+        raise ValueError("empty_patch")
+
+    for field, value in update_data.items():
+        setattr(task, field, value)
+
+    task.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def delete_task(db: Session, task: Task) -> None:
+    db.delete(task)
+    db.commit()
+    
