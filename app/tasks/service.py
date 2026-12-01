@@ -1,7 +1,9 @@
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from app.tasks.models import Task
-from app.tasks.schemas import TaskCreateRequest
+from app.tasks.schemas import TaskCreateRequest, TaskUpdateRequest
 from app.users.models import User
+
 
 def create_task(db: Session, user: User, data: TaskCreateRequest) -> Task:
     task = Task(
@@ -17,13 +19,35 @@ def create_task(db: Session, user: User, data: TaskCreateRequest) -> Task:
     db.refresh(task)
     return task
 
-def get_user_tasks(db: Session, user: User) -> list[Task]:
-    return (
-        db.query(Task)
-        .filter(Task.user_id == user.id)
-        .order_by(Task.id.desc())
+
+def get_user_tasks(
+    db: Session,
+    user: User,
+    status: str | None = None,
+    priority: str | None = None,
+    search: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[Task], int]:
+    query = db.query(Task).filter(Task.user_id == user.id)
+
+    if status is not None:
+        query = query.filter(Task.status == status)
+    if priority is not None:
+        query = query.filter(Task.priority == priority)
+    if search is not None:
+        query = query.filter(Task.title.ilike(f"%{search}%"))
+
+    total = query.count()
+
+    tasks = (
+        query.order_by(Task.id.desc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
+    return tasks, total
+
 
 def get_user_task(db: Session, user: User, task_id: int) -> Task | None:
     return (
@@ -32,8 +56,6 @@ def get_user_task(db: Session, user: User, task_id: int) -> Task | None:
         .first()
     )
 
-from datetime import datetime, timezone
-from app.tasks.schemas import TaskUpdateRequest
 
 def update_task(db: Session, task: Task, data: TaskUpdateRequest) -> Task:
     update_data = data.model_dump(exclude_unset=True)
@@ -53,4 +75,3 @@ def update_task(db: Session, task: Task, data: TaskUpdateRequest) -> Task:
 def delete_task(db: Session, task: Task) -> None:
     db.delete(task)
     db.commit()
-    

@@ -1,11 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.auth.dependencies import get_current_user
 from app.users.models import User
-from app.tasks.schemas import TaskCreateRequest, TaskResponse, TaskUpdateRequest
-from app.tasks.service import create_task, get_user_tasks, get_user_task, update_task, delete_task
+from app.tasks.schemas import (
+    TaskCreateRequest,
+    TaskResponse,
+    TaskUpdateRequest,
+    TaskListResponse,
+)
+from app.tasks.service import (
+    create_task,
+    get_user_tasks,
+    get_user_task,
+    update_task,
+    delete_task,
+)
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -19,12 +31,26 @@ def create(
     return create_task(db, current_user, payload)
 
 
-@router.get("", response_model=list[TaskResponse])
+@router.get("", response_model=TaskListResponse)
 def list_tasks(
+    status: Optional[str] = Query(None, description="Filter by status"),
+    priority: Optional[str] = Query(None, description="Filter by priority"),
+    search: Optional[str] = Query(None, min_length=1, max_length=150, description="Search by title substring"),
+    limit: int = Query(20, ge=1, le=100, description="Number of items to return"),
+    offset: int = Query(0, ge=0, description="Number of items to skip"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return get_user_tasks(db, current_user)
+    tasks, total = get_user_tasks(
+        db=db,
+        user=current_user,
+        status=status,
+        priority=priority,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
+    return TaskListResponse(items=tasks, total=total, limit=limit, offset=offset)
 
 
 @router.get("/{task_id}", response_model=TaskResponse)

@@ -73,3 +73,8 @@ class TaskUpdateRequest(BaseModel):
         if v is not None and v not in ALLOWED_PRIORITIES:
             raise ValueError(f"priority must be one of {sorted(ALLOWED_PRIORITIES)}")
         return v
+class TaskListResponse(BaseModel):
+    items: list[TaskResponse]
+    total: int
+    limit: int
+    offset: int
